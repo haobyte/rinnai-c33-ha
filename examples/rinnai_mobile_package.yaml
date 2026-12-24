@@ -1,0 +1,54 @@
+# 可选，先在 HA 创建 schedule.rinnai_heating 并确认原厂预约已关闭。
+# 启用后会在重连、时段切换、启动及每分钟按当前计划控制采暖。
+input_boolean:
+  rinnai_heating_schedule_enabled:
+    name: HA 每周采暖计划
+    icon: mdi:calendar-clock
+    # 首次默认关闭，以后由 HA 恢复用户上次选择。
+
+
+automation:
+  - id: rinnai_heating_weekly_schedule
+    alias: 林内 · 执行采暖预约
+    description: 时段内开采暖，时段外关采暖；手动控制会暂停预约。离线时不排队旧指令。
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: time_pattern
+        minutes: "/1"
+      - trigger: state
+        entity_id: schedule.rinnai_heating
+        to: "on"
+      - trigger: state
+        entity_id: schedule.rinnai_heating
+        to: "off"
+      - trigger: state
+        entity_id: input_boolean.rinnai_heating_schedule_enabled
+        to: "on"
+      - trigger: state
+        entity_id: binary_sensor.rinnai_c33_connected
+        to: "on"
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - condition: state
+        entity_id: input_boolean.rinnai_heating_schedule_enabled
+        state: "on"
+      - condition: state
+        entity_id: binary_sensor.rinnai_c33_connected
+        state: "on"
+      - condition: state
+        entity_id: switch.rinnai_native_custom1_enabled
+        state: "off"
+      - condition: template
+        value_template: "{{ state_attr('sensor.rinnai_c33_last_packet', 'controls_ready') == true }}"
+      - condition: template
+        value_template: "{{ states('schedule.rinnai_heating') in ['on', 'off'] and states('sensor.rinnai_c33_heating_state') in ['on', 'off'] }}"
+      - condition: template
+        value_template: "{{ state_attr('schedule.rinnai_heating', 'next_event') is not none or is_state('schedule.rinnai_heating', 'on') }}"
+      - condition: template
+        value_template: "{{ states('schedule.rinnai_heating') != states('sensor.rinnai_c33_heating_state') }}"
+    actions:
+      - action: rinnai_c33_capture.set_heating
+        data:
+          enabled: "{{ is_state('schedule.rinnai_heating', 'on') }}"

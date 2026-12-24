@@ -1,0 +1,42 @@
+{
+  "title": "Rinnai C33 HA",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect your C33 on the home network",
+        "description": "Reserve both LAN IPv4 addresses. After submitting, set the router's local DNS record while this screen waits for the remote. The port is the remote's configured TCP port.",
+        "data": {
+          "host": "Home Assistant LAN IPv4",
+          "remote_host": "Wi-Fi remote LAN IPv4",
+          "port": "Controller TCP port"
+        }
+      },
+      "confirm": {
+        "title": "Confirm this remote",
+        "description": "A controller reported from {remote}. Confirm the IP belongs to your C33. Continue to pair in read-only mode. If this is the wrong device, cancel and remove the DNS override."
+      },
+      "reconfigure": {
+        "title": "LAN controls",
+        "description": "Only enable after checking both target temperatures against the appliance. Turn off the HA weekly helper first. Reconfiguring reconnects the remote.",
+        "data": {
+          "allow_control": "Allow changes to temperatures, switches and schedules"
+        }
+      }
+    },
+    "progress": {
+      "waiting": "Waiting up to 3 minutes for {remote}. Set its service hostname to resolve to {host} on your home DNS server. For the tested C33 this was wifiboiler_s1.rinnai.com.cn. Reconnect the remote to Wi-Fi."
+    },
+    "error": {
+      "invalid_addresses": "Use two different private IPv4 addresses. Do not enter URLs or ports here.",
+      "disable_weekly": "Turn off the HA weekly schedule before enabling writes."
+    },
+    "abort": {
+      "already_configured": "Already configured.",
+      "single_instance_allowed": "Only one controller is supported.",
+      "yaml_managed": "Edit the mode in configuration.yaml and restart Home Assistant.",
+      "timeout": "No valid report in 3 minutes. Check the remote IP, DNS and LAN access, then retry or undo the DNS change.",
+      "cannot_listen": "Check the HA LAN address and TCP port. Make sure no other service uses that port.",
+      "reconfigure_successful": "Mode updated. Wait for a new report."
+    }
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "title": "Rinnai C33 HA",
+  "config": {
+    "step": {
+      "user": {
+        "title": "连接家里的 C33 遥控器",
+        "description": "请先为两台设备固定局域网 IPv4。提交后会等待遥控器连接，请按说明设置路由器本地 DNS。端口填写遥控器原有的 TCP 端口。",
+        "data": {
+          "host": "Home Assistant 主机的局域网 IP",
+          "remote_host": "Wi-Fi 遥控器的局域网 IP",
+          "port": "遥控器 TCP 端口"
+        }
+      },
+      "confirm": {
+        "title": "确认遥控器",
+        "description": "已收到来自 {remote} 的设备上报。请核对这是你的 C33 遥控器，再提交完成只读配对。如果设备不符，请取消并撤销 DNS 记录。"
+      },
+      "reconfigure": {
+        "title": "局域网控制",
+        "description": "请先将两个设定温度与实机面板核对，再开启控制。如已配置 HA 周计划，请先关闭。提交后集成会重新连接遥控器。",
+        "data": {
+          "allow_control": "允许修改温度、开关和预约"
+        }
+      }
+    },
+    "progress": {
+      "waiting": "等待 {remote} 主动连接，最长 3 分钟。请在家中 DNS 把遥控器使用的服务域名解析到 {host}。实测域名为 wifiboiler_s1.rinnai.com.cn。让遥控器重新连接 Wi-Fi。"
+    },
+    "error": {
+      "invalid_addresses": "请填两个不同的内网 IPv4 地址，不要带协议、路径或端口。",
+      "disable_weekly": "开启写控制前，请先确认 HA 周计划开关已关闭。"
+    },
+    "abort": {
+      "already_configured": "此设备已配置。",
+      "single_instance_allowed": "目前仅支持一台 C33 遥控器。",
+      "yaml_managed": "此设备由 YAML 管理。请在 configuration.yaml 修改 mode 并重启 HA。",
+      "timeout": "3 分钟内未收到有效上报。请检查遥控器 IP、DNS、局域网连通性，再重试或撤销 DNS 记录。",
+      "cannot_listen": "无法监听。请检查 HA 的局域网 IP 和端口占用，关闭冲突的旧集成或转发器。",
+      "reconfigure_successful": "模式已更新，请等待遥控器重新上报。"
+    }
+  }
+}

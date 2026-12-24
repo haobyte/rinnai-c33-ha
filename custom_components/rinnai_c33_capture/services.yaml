@@ -1,0 +1,89 @@
+read_native_custom1:
+  name: 读取原厂自定义1
+  description: 从设备读取自定义1时段及本次编辑是否受支持，不修改预约。
+
+set_native_custom1_enabled:
+  name: 开关自定义1预约
+  description: 切换壁挂炉自定义1预约，等待设备确认和独立回读，保留已保存时段。
+  fields:
+    enabled:
+      name: 开启预约
+      required: true
+      selector:
+        boolean:
+
+set_native_custom1:
+  name: 保存原厂自定义1
+  description: 核对编辑前时段，按原厂报文保存并等待确认及独立回读；失败不自动重试。不改变预约总开关。
+  fields:
+    hours:
+      name: 选中的小时
+      description: 0至23的整数列表，每项代表从该小时开始的一小时；暂不支持空计划。
+      required: true
+      example: [6, 7, 18, 19]
+      selector:
+        object:
+    expected_hours:
+      name: 编辑前的小时
+      description: 读取原厂自定义1返回的hours列表，用于防止覆盖其他操作。
+      required: true
+      example: [6, 7]
+      selector:
+        object:
+
+refresh_snapshot:
+  name: Refresh full device settings
+  description: Request the observed full-state report (04/0e/0) without changing heating, temperatures or schedule settings.
+
+get_reported_fields:
+  name: Read observed setting fields
+  description: Return cached device reports without sending commands or queries. Device identifiers are excluded.
+
+set_dhw_temperature:
+  name: Set domestic hot water temperature
+  description: Send a target domestic hot water temperature command to the connected Rinnai remote.
+  fields:
+    temperature:
+      name: Temperature
+      description: Target temperature in Celsius.
+      required: true
+      selector:
+        number:
+          min: 30
+          max: 65
+          step: 1
+          unit_of_measurement: "°C"
+
+set_heating_temperature:
+  name: 设置采暖温度
+  description: 设置采暖目标温度，等待设备确认并重新读取设定值。
+  fields:
+    temperature:
+      name: 采暖设定温度
+      required: true
+      selector:
+        number:
+          min: 35
+          max: 60
+          step: 1
+          unit_of_measurement: "°C"
+
+set_heating:
+  name: Set heating
+  description: Enable or disable space heating.
+  fields:
+    enabled:
+      name: Enabled
+      required: true
+      selector:
+        boolean:
+
+set_fast_hot_water:
+  name: Set fast hot water
+  description: Enable or disable fast hot water mode.
+  fields:
+    enabled:
+      name: Enabled
+      required: true
+      selector:
+        boolean:

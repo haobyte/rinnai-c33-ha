@@ -1,0 +1,3 @@
+# 可选。已有命名包目录时只需放置周计划文件，不重复声明 packages。
+homeassistant:
+  packages: !include_dir_named packages

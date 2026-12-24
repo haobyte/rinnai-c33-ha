@@ -1,0 +1,16 @@
+name: Local tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  loopback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run synthetic controller tests
+        run: python3 -B -m unittest discover -s tests -p 'test_*.py'
+      - name: Check the card module
+        run: node --check custom_components/rinnai_c33_capture/frontend/native-schedule-card.js

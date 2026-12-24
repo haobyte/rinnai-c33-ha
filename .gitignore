@@ -1,0 +1,35 @@
+# Local environments and tool caches
+.DS_Store
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+.idea/
+.vscode/
+build/
+dist/
+*.zip
+
+# Never share a running HA configuration or raw device data
+.env
+.env.*
+configuration.yaml
+secrets.yaml
+.storage/
+.cloud/
+*.db
+*.db-*
+*.sqlite*
+*.log*
+*.tar*
+*.pcap*
+*.jsonl*
+*.pem
+*.key
+config/
+local-runtime/
+captures/
+backups/

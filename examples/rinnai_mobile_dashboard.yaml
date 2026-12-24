@@ -1,0 +1,13 @@
+title: 林内
+views:
+  - title: 壁挂炉
+    path: boiler
+    icon: mdi:radiator
+    type: panel
+    cards:
+      - type: vertical-stack
+        cards:
+          - type: custom:rinnai-overview-card
+          - type: custom:rinnai-native-schedule-card
+          # 配好可选的 HA 周计划后再取消下面这行的注释。
+          # - type: custom:rinnai-local-plan-card

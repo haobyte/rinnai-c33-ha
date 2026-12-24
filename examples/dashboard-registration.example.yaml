@@ -1,0 +1,10 @@
+# 可选。将 dashboards 合并进现有 lovelace 配置。
+# 资源默认在 HA 界面注册。本文件不会替换资源管理模式。
+lovelace:
+  dashboards:
+    rinnai-panel:
+      mode: yaml
+      title: 林内
+      icon: mdi:radiator
+      show_in_sidebar: true
+      filename: rinnai_dashboard.yaml

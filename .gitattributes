@@ -1,0 +1,4 @@
+# Keep the byte-for-byte license checks reproducible across platforms.
+LICENSE text eol=lf
+LICENSE.upstream text eol=lf
+NOTICE.md text eol=lf

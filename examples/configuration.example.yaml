@@ -1,0 +1,8 @@
+# 仅供已知 8 位十六进制协议标识的用户。UI 配对用户请勿添加此段。
+# 将这一段合并到 configuration.yaml，替换为自家设备的固定 IPv4。
+rinnai_c33_capture:
+  host: "192.168.50.20"         # HA 主机
+  remote_host: "192.168.50.31"  # 遥控器
+  port: 6969
+  device_id: !secret rinnai_device_id
+  mode: local_readonly
