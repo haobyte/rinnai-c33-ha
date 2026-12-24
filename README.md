@@ -1,133 +1,158 @@
 # Rinnai C33 HA
 
-把林内 C33 壁挂炉接入 Home Assistant（HA），在家里查看热水和采暖设定、开关采暖、编辑预约。**保留原装 Wi-Fi 遥控器，无需拆机、刷固件或填写林内账号。** 首次配对默认只读。
+Connect a Rinnai C33 boiler to Home Assistant (HA) over your home LAN to view domestic hot water and heating targets, toggle heating, and edit schedules. **Keep the original Wi-Fi remote — no teardown, no firmware flashing, and no Rinnai cloud account required.** First pairing starts in read-only mode.
 
-[English](README.en.md) · [安装步骤](#安装步骤) · [路由器 DNS](#3-在路由器上做单域名-dns-劫持) · [手机面板](#手机面板) · [恢复原厂连接](#恢复原厂连接) · [实测记录](docs/verification.md)
+`v0.7.0b5` · `Rinnai C33 (HF-LPB100)` · `Local LAN / No Cloud` · `Read-only by default`
 
-> 非官方实验性集成。已在一台 **C33 + HF-LPB100 系列 Wi-Fi 遥控器**上做过真机验证。只支持一台遥控器。改动家庭 DNS 后，原厂 App 的远程控制和推送可能中断。请先确认可以用实体面板操作，并保留恢复方法。
+[简体中文](README.zh-CN.md) · [Before you start](#before-you-start) · [Installation](#installation) · [Router DNS](#3-add-a-single-domain-local-dns-record) · [Mobile cards](#mobile-dashboard-cards) · [Restore original app](#restore-the-original-cloud-connection) · [Verification](docs/verification.md)
 
-**许可范围**　这是源码可用项目。本项目新增和修改的原创部分采用 [MITNC-1.0（MIT + NO CLAUDE）](LICENSE)，其中的排除条款针对 Anthropic 及许可列明的相关方。上游原有内容保留 [MIT 许可](LICENSE.upstream)。详见[来源和许可范围](NOTICE.md)。
+> [!WARNING]
+> **Unofficial experimental integration.** Hardware-tested on one **C33 + HF-LPB100-series Wi-Fi remote** only. Supports a single remote. Overriding the service hostname on your home DNS interrupts the manufacturer's app remote control and push notifications. Keep physical panel access and a rollback path ready.
 
-## 支持什么
+## What's supported
 
-<img align="right" src="docs/images/overview.png" width="300" alt="只读概览，显示生活热水、采暖设定和开关状态。模拟数据。">
-
-| 功能 | 支持范围 |
+| Capability | Scope |
 | --- | --- |
-| 查看设备 | 在线状态、生活热水和采暖的**设定值**、采暖和快速热水开关 |
-| 调节温度 | 生活热水 30–65℃，采暖 35–60℃，按 1℃ 调节 |
-| 控制开关 | 采暖、快速热水、原厂「自定义 1」预约 |
-| 原厂预约 | 读写 24 个整点时段，暂停时保留已选小时 |
-| HA 周计划 | 可选。分星期设置时段，由 HA 到点开关采暖 |
-| 手机面板 | 温度概览、开关、原厂预约、可选周计划，支持深浅主题 |
+| Status & targets | Connectivity, domestic hot water (DHW) & heating **setpoints**, heating & fast hot water switches |
+| Temperature control | DHW `30–65°C`, heating `35–60°C`, in `1°C` steps |
+| Switches | Space heating, fast hot water, appliance native "Custom 1" schedule toggle |
+| Native schedule | Read & write 24 hourly slots (`Custom 1`); pausing preserves saved hours |
+| HA weekly plan | Optional. Day-of-week schedule driven by HA automations |
+| Mobile cards | Overview, switches, native schedule editor, optional weekly plan (light & dark themes) |
 
-<br clear="right">
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/images/overview.png" width="320" alt="Read-only overview card showing DHW target, heating target, and switches (simulated data)"><br>
+      <sub>Overview card (simulated data)</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/images/schedule.png" width="320" alt="Native Custom 1 schedule editor with 24 hourly slots and draft preview (simulated data)"><br>
+      <sub>Native Custom 1 schedule editor (simulated data)</sub>
+    </td>
+  </tr>
+</table>
 
-温度范围是软件限制，实际可用范围以机型与安装设置为准。界面截图使用模拟数据。没有确认的温度字段不会标成室温、进水或出水温度。
+Temperature limits are enforced in software; actual usable ranges depend on your appliance and installation. Unconfirmed temperature fields are never labeled as room, inlet, or outlet temperature. Pairing UI is localized in English and Simplified Chinese; the dashboard cards and some entity labels are in Chinese.
 
-**实测到哪一步？** 局域网版已在一台真机上读到设定值、开关和原厂预约。HA 重新读取生活热水设定为 42℃ 后，只发了一次 42℃ 设置，约 92.8 ms 收到设备确认，随后独立查询仍为 42℃。这次没有实际改变水温。纯局域网下的实际变温、采暖启停、预约写入与到点执行仍待真机验证。新版的界面配对流程已用 HA 和模拟遥控器走通。[验证范围和已知问题](docs/verification.md)
+### Verification status
 
-## 为什么要改 DNS
+| Status | Coverage |
+| --- | --- |
+| **Hardware-verified (1 unit)** | LAN connection, heartbeat & clock reply, reading setpoints/switches/native Custom 1 schedule, and a single same-value DHW write (`42°C → 42°C`) with ACK and independent readback |
+| **Simulated only (pending hardware verification)** | Actual temperature changes, cloud-free heating/fast-hot-water toggling, cloud-free schedule writes, scheduled ignition, and the new UI pairing wizard |
 
-这款遥控器会主动访问原厂服务域名。HA 要在家里接到这条连接，需要让遥控器查询该域名时得到 **HA 主机的局域网 IP**。这里说的「DNS 劫持」指自己家中一条指定域名的本地解析记录。
+See [Verification & known limitations](docs/verification.md) for full details.
+
+## How it works
+
+The Wi-Fi remote initiates an outbound TCP connection to Rinnai's cloud hostname. To keep traffic inside your home network, configure your local DNS to resolve that single hostname to your **HA host's LAN IP**.
 
 ```text
-遥控器 ──查询原厂域名──▶ 家中 DNS ──返回 HA 的 IP──▶ 遥控器
-遥控器 ◀──────────── TCP 6969 ─────────────▶ HA 集成
-手机   ◀──────────── HA 应用或网页 ─────────▶ HA
+Remote ──DNS lookup──▶ Home DNS ──returns HA LAN IP──▶ Remote
+Remote ◀─────────────── TCP 6969 ────────────────────▶ HA Integration
+Phone  ◀────────── HA App / Browser ─────────────────▶ HA
 ```
 
-在 `local_readonly` 和 `local` 模式下，HA 直接回复心跳、处理取时和设备上报，不连接林内上游。家里要有能持续工作的 DNS 和时钟准确的 HA 主机。HA 的网页端口通常是 8123，**遥控器连的是 TCP 6969**。
+In `local_readonly` and `local` modes, HA answers heartbeats, time requests, and reports locally without contacting Rinnai's cloud. Your home needs a reliable local DNS resolver and an HA host with an accurate clock. HA's web UI is typically on port `8123`; **the remote connects to TCP `6969`**.
 
-## 安装步骤
+## Before you start
 
-### 1. 先固定两个 IP
+Confirm all four points before installing:
 
-在路由器的 DHCP 客户端列表中找到 HA 主机和**遥控器**，为两者设置静态租约。下文统一使用这组示例，请替换为你家的地址。
+- Your boiler uses a **Rinnai C33 + HF-LPB100-series Wi-Fi remote** (only one remote is supported).
+- Your router or local DNS server can add a **single local A record / Hosts entry** (with an underscore in the hostname).
+- You have backed up your HA configuration and current DNS settings, and can operate the boiler from its physical panel.
+- You accept that redirecting the remote locally will take the manufacturer's app offline until you undo the DNS record.
 
-| 设备 | 示例 IPv4 | 填在哪里 |
+## Installation
+
+### 1. Reserve two static LAN IPs
+
+In your router's DHCP client list, assign static leases to your HA host and **the Wi-Fi remote**. Replace these example addresses with your own:
+
+| Device | Example IPv4 | Used for |
 | --- | --- | --- |
-| 路由器或本地 DNS | `192.168.50.1` | 遥控器实际使用的 DNS |
-| HA 主机 | `192.168.50.20` | 配对页的 HA 地址，也是 DNS 记录的目标 |
-| C33 遥控器 | `192.168.50.31` | 配对页的遥控器地址，用于限制来源 |
+| Router / local DNS | `192.168.50.1` | The DNS server actually used by the remote |
+| HA host | `192.168.50.20` | HA address in pairing UI & DNS record target |
+| C33 Wi-Fi remote | `192.168.50.31` | Remote address in pairing UI (source filter) |
 
-- 确认遥控器已连家中 Wi-Fi。可用路由器里的 MAC 和机身标签核对。MAC 只用于辨认设备。
-- 实测遥控器的目标为 `wifiboiler_s1.rinnai.com.cn`，端口为 `6969`。请先核对自己遥控器的网络设置或家庭 DNS 日志。若设备使用不同域名、固定 IP 或其他协议，先确认兼容性。
-- 确认遥控器能访问 HA 的局域网地址。访客网络、设备隔离、跨网段访问规则可能阻断这条连接。只允许自家遥控器访问集成端口，不要做公网端口转发。
-- 备份 HA 配置和原有 DNS 记录。已装同域名的旧版集成时，请先看[迁移说明](docs/configuration.md#从旧版迁移)。
+- Verify the remote is on your home Wi-Fi (match its MAC against the label on the unit; MAC is only for identification).
+- The tested remote connects to `wifiboiler_s1.rinnai.com.cn` on TCP port `6969`. Check your remote's settings or router DNS logs first if your unit may use a different hostname or port.
+- Make sure the remote can reach HA over the LAN (no guest network, client isolation, or blocked cross-VLAN rules). Restrict port `6969` to your LAN and **never forward it to the internet**.
+- Upgrading from an older integration with the same domain? Read [Migration guide](docs/configuration.md#从旧版迁移) first.
 
-### 2. 安装集成，打开配对页
+### 2. Install the integration and start pairing
 
-本版按手动安装验证，无需 HACS。如果已安装 HA，以下操作只添加自定义集成；如果还没有 HA，先按[官方安装指南](https://www.home-assistant.io/installation/)完成安装。
+This release is verified for **manual installation** (although the repo includes `hacs.json`, HACS installation has not been validated for this beta).
 
-1. 解压安装包或源码包，找到 `custom_components/rinnai_c33_capture/`，将**整个目录**复制到 HA 配置目录的 `custom_components/` 下。不要把整个仓库套进去。
-2. 检查最终路径，重启 Home Assistant。只刷新浏览器不会加载新的 Python 组件。
+1. Download the archive from [Releases](https://github.com/haobyte/rinnai-c33-ha/releases) (or click **Code → Download ZIP**), extract it, and copy the entire `custom_components/rinnai_c33_capture/` folder into your HA config's `custom_components/` directory. Do not copy the whole repository folder.
+2. Verify the resulting path and **restart Home Assistant** (reloading the browser is not enough):
 
-   | 安装方式 | 最终路径或网络要求 |
+   | Install method | Target path / network requirement |
    | --- | --- |
-   | [HA OS](https://www.home-assistant.io/docs/configuration/) | 通过文件共享或文件管理工具访问配置目录。对应路径为 `/config/custom_components/rinnai_c33_capture/manifest.json` |
-   | [Linux 上的 HA Container](https://www.home-assistant.io/installation/linux/) | 将目录复制到宿主机映射给 `/config` 的目录。按照 HA 官方示例使用 `network_mode: host`，让 HA 可以绑定宿主机局域网 IP 并看到遥控器的源地址 |
+   | [HA OS](https://www.home-assistant.io/docs/configuration/) | `/config/custom_components/rinnai_c33_capture/manifest.json` |
+   | [HA Container (Linux)](https://www.home-assistant.io/installation/linux/) | Copy into the host directory mapped to `/config`. Use `network_mode: host` so HA can bind its LAN IP and see the remote's true source IP |
 
-3. 在 HA 打开 **设置 → 设备与服务 → 添加集成**，搜索 **Rinnai C33 HA**。填入示例中的 `192.168.50.20`、`192.168.50.31` 和 `6969`。
-4. 先打开路由器的 DNS 设置页面。回到 HA 点提交，等界面提示正在等待遥控器，再执行下一步。配对窗口为 **3 分钟**。这一流程无需手填设备 ID，也无需抓包。
+3. In HA, go to **Settings → Devices & services → Add integration**, search for **Rinnai C33 HA**, and enter your HA IP (`192.168.50.20`), remote IP (`192.168.50.31`), and port (`6969`).
+4. Locate your router's DNS settings page first, then click **Submit** in HA to open a **3-minute** pairing window. No manual device ID or packet capture is required. *(If the window expires while you configure DNS, finish step 3, verify with `nslookup`, then simply start pairing again.)*
 
-已有 8 位十六进制协议 ID 的用户也可以选择 [YAML 配置](docs/configuration.md#已有设备-id-时使用-yaml)。同一台设备只选一种安装方式。
+Users who already know their 8-hex-digit protocol device ID can use [YAML configuration](docs/configuration.md#已有设备-id-时使用-yaml) instead. Use only one setup method per device.
 
-### 3. 在路由器上做单域名 DNS 劫持
+### 3. Add a single-domain local DNS record
 
-**只增加一条记录**，将遥控器实际使用的域名指向 HA 主机。示例中 `wifiboiler_s1` 包含下划线。不要填 `http://`、端口、路径或通配符。
+Add **one record only** pointing the remote's service hostname to your HA host. Note the underscore in `wifiboiler_s1`. Do not include `http://`, ports, paths, or wildcards.
 
-| 设置项 | 本例的值 |
+| Field | Example value |
 | --- | --- |
-| 类型 | 本地 A 记录 / 主机名 / Hosts |
-| 主机名 | `wifiboiler_s1.rinnai.com.cn` |
+| Type | Local A record / Hostname / Hosts |
+| Hostname | `wifiboiler_s1.rinnai.com.cn` |
 | IPv4 | `192.168.50.20` |
 
-以下方法选一种，**无需重复配置**。
+Choose **one** method below:
 
-**OpenWrt / LuCI**　打开「网络 → 主机名」，部分版本在「网络 → DHCP/DNS → 主机名」。添加表中的主机名和 IPv4，保存并应用。若页面不接受下划线，可使用下面的 Hosts 方式，或参考 [OpenWrt 配置文件示例](docs/configuration.md#openwrt-配置文件)。
+- **OpenWrt / LuCI**: Go to **Network → Hostnames** (or **Network → DHCP and DNS → Hostnames**), add the hostname and IPv4, then save and apply. If the UI rejects underscores, use Hosts or see the [OpenWrt config example](docs/configuration.md#openwrt-配置文件).
+- **GL.iNet / Hosts editor**: Open [Edit Hosts](https://docs.gl-inet.com/router/en/4/interface_guide/dns/), keep existing entries, append the line below (**IP first, hostname second**), and apply:
 
-**GL.iNet / 支持编辑 Hosts 的路由器**　在 DNS 页面找到 [Edit Hosts](https://docs.gl-inet.com/router/en/4/interface_guide/dns/)，保留原记录，另起一行添加下面的内容并应用。Hosts 的顺序是 **IP 在前，域名在后**。
+  ```text
+  192.168.50.20 wifiboiler_s1.rinnai.com.cn
+  ```
 
-```text
-192.168.50.20 wifiboiler_s1.rinnai.com.cn
-```
+- **Other routers / resolvers**: Add the same local A record in your home DNS server (e.g., AdGuard Home, Pi-hole, dnsmasq). This integration does **not** run a DNS server — do not point the remote's DNS server IP to a plain HA host.
 
-**其他路由器**　在支持本地 DNS 重写的解析器里增加同一条 A 记录。若路由器只能指定 DNS 服务器，可让遥控器使用已有的家庭 DNS 服务，在那里加记录。HA 集成本身不提供 DNS 服务。不要把遥控器的 DNS 服务器改成一台只运行 HA 的主机。
-
-在同一局域网的电脑上明确指定遥控器使用的 DNS 验证。
+Verify from a computer on the same LAN by querying the remote's actual DNS server directly:
 
 ```sh
 nslookup wifiboiler_s1.rinnai.com.cn 192.168.50.1
 ```
 
-看结果中域名对应的地址，应该是 **`192.168.50.20`**。开头显示的 `192.168.50.1` 是 DNS 服务器。电脑能查对只证明这台 DNS 有记录，还要确认遥控器确实使用它。使用同一 DNS 的其他设备查询这个域名也会受影响。
+The resolved address for the hostname must be **`192.168.50.20`** (`192.168.50.1` at the top is the DNS server itself). Confirm the remote actually uses this DNS server (not a secondary external DNS). Other devices using the same resolver will also receive this override.
 
-### 4. 让遥控器重连，先核对只读数据
+### 4. Reconnect the remote and verify read-only data
 
-1. 按遥控器说明让它重新连接 Wi-Fi，或等待它重新建立连接。已有 TCP 连接不会因为 DNS 记录改变而立刻迁移。不要重置壁挂炉或清空配网。
-2. HA 提示收到设备上报时，核对遥控器 IP，再确认。集成会保存设备标识，并等待遥控器再次连接。若超时，重新发起配对即可。
-3. 打开 **设置 → 设备与服务 → Rinnai C33 HA → 林内壁挂炉**。应有一台设备、16 个实体。初次连接后等待完整状态上报，核对面板上的两个设定温度及采暖开关。
-4. 在 HA 的「开发者工具 → 状态」查看下表。若原厂预约已设置，核对已保存时段。不要用写温度来判断连接是否正常。
+1. Reconnect the remote to Wi-Fi (or wait for it to reconnect) — an existing TCP session will not migrate immediately after a DNS change. **Do not** factory-reset the boiler or wipe Wi-Fi provisioning.
+2. When HA reports an incoming device, verify the remote's IP and confirm. The integration stores the device ID and waits for the remote to reconnect.
+3. Open **Settings → Devices & services → Rinnai C33 HA → 林内壁挂炉**. You should see 1 device and 16 entities. Wait for a full status report and compare both temperature setpoints and the heating switch with the physical panel.
+4. Check **Developer tools → States** (do not test connectivity by writing a temperature):
 
-| 检查项 | 正常表现 |
+| Entity | Expected healthy state |
 | --- | --- |
-| `binary_sensor.rinnai_c33_connected` | `on`，持续观察几分钟 |
-| `sensor.rinnai_c33_last_packet` | `connected`，属性 `mode` 为 `local_readonly`，`controls_ready` 为 `false` |
-| `sensor.rinnai_c33_native_custom1` | 成功解码时 `decoded` 为 `true`，`selected_hours` 显示小时列表 |
+| `binary_sensor.rinnai_c33_connected` | `on` (observe for a few minutes) |
+| `sensor.rinnai_c33_last_packet` | `connected`, attributes `mode: local_readonly`, `controls_ready: false` |
+| `sensor.rinnai_c33_native_custom1` | `decoded: true` when decoded; `selected_hours` lists saved hours |
 
-### 5. 需要控制时再开启
+### 5. Enable write control only when needed
 
-核对实机读数，先关闭可选的 HA 周计划。打开 **设置 → 设备与服务 → Rinnai C33 HA → 配置条目旁的 ⋮ → 重新配置**，勾选「允许修改温度、开关和预约」，提交后等待设备重连。
+After verifying all readouts, turn off any optional HA weekly plan first. Go to **Settings → Devices & services → Rinnai C33 HA → ⋮ next to the entry → Reconfigure**, check **Allow changes to temperatures, switches and schedules**, and submit.
 
-通信状态显示 `mode: local` 且 `controls_ready: true` 时，可以使用原生 HA 控件。取消勾选即可回到只读。只收到心跳时不会开放写入。遇到超时或结果不明，先读回设备状态，避免反复点击。
+Wait until `sensor.rinnai_c33_last_packet` shows `mode: local` and `controls_ready: true`. Uncheck the box anytime to return to read-only. Heartbeats alone will not unlock writes. On timeout or uncertain results, read back device state before retrying.
 
-## 手机面板
+## Mobile dashboard cards
 
-原生实体可直接加到仪表盘。要使用本项目的中文卡片，还需要注册一次前端资源。
+Native entities can be added to any dashboard directly. To use the bundled mobile cards, register the frontend module once:
 
-1. 在 HA 个人资料中启用高级模式，然后进入 **设置 → 仪表盘 → ⋮ → 资源**。添加 `/rinnai-c33/native-schedule-card.js?v=0.7.0b5`，选择 **JavaScript 模块**。如果已用 YAML 管理资源，请看[面板配置](docs/configuration.md#手机面板与资源)。
-2. 刷新页面。在可编辑仪表盘中添加「手动」卡片，粘贴下方内容。卡片使用默认实体 ID，改过实体名时请先核对。
+1. Enable **Advanced Mode** in your HA user profile, then go to **Settings → Dashboards → ⋮ → Resources**. Add `/rinnai-c33/native-schedule-card.js?v=0.7.0b5` as a **JavaScript Module**. For YAML-managed resources, see [Dashboard & resources](docs/configuration.md#手机面板与资源).
+2. Refresh the browser. Add a **Manual** card to an editable dashboard and paste:
 
 ```yaml
 type: vertical-stack
@@ -136,35 +161,30 @@ cards:
   - type: custom:rinnai-native-schedule-card
 ```
 
-<details>
-<summary>展开查看原厂预约编辑界面（模拟数据）</summary>
+- **Native "Custom 1"** is stored on the boiler. Read first, click hourly slots to edit a draft, and click Save to write. Pausing preserves saved hours. Empty schedules, other profiles, and recurrence editing are not currently supported.
+- **HA weekly plan** (`custom:rinnai-local-plan-card`) runs inside HA and requires HA to stay online. Use it **only** when the native Custom 1 schedule is explicitly turned off. See [Optional HA weekly plan](docs/configuration.md#可选的-ha-周计划).
 
-<img src="docs/images/schedule.png" width="330" alt="自定义 1 预约，每格一小时，保存前显示草稿预览">
+## Troubleshooting
 
-</details>
-
-- **原厂「自定义 1」** 存在设备里。先读取再编辑，点选一格代表一小时，点保存才写入。暂停预约会保留时段。目前不支持清空所有小时、其他预约方案或修改原厂重复规则。
-- **HA 每周计划** 存在 HA 里，依赖 HA 持续在线。仅在明确关闭原厂预约后使用。[安装周计划与第三张卡片](docs/configuration.md#可选的-ha-周计划)
-
-## 常见问题
-
-| 现象 | 先检查 |
+| Symptom | What to check first |
 | --- | --- |
-| 搜不到集成 | 检查 `manifest.json` 路径、是否完整重启 HA，以及浏览器缓存 |
-| 无法监听 | HA 是否实际拥有该 IP，旧版或其他进程是否占用 6969，容器是否使用主机网络 |
-| 解析正确但配对超时 | 检查遥控器实际 DNS、旧租约、是否仍连着原云端、来源 IP 和网络隔离。只改电脑 Hosts 不会影响遥控器 |
-| 已在线但控件不可用 | 查看 `mode`、`controls_ready` 和完整设定值。可用 `rinnai_c33_capture.refresh_snapshot` 只读刷新 |
-| 卡片提示找不到组件 | 核对资源 URL、模块类型和缓存。新版本更新查询参数后刷新 |
-| 原厂 App 显示离线 | 本地模式不转发到原厂云端。需要恢复原厂服务时按下节操作 |
+| Integration not found | Verify `manifest.json` path, do a full HA restart, and clear browser cache |
+| Cannot listen on port | Check whether HA owns that IP, if an older integration/process holds port `6969`, or if Container lacks `network_mode: host` |
+| DNS resolves, pairing times out | Check the remote's actual DNS, DHCP lease, whether it's still connected to the cloud, source IP, and LAN isolation. Editing your PC's hosts file does not affect the remote |
+| Online, but controls disabled | Inspect `mode`, `controls_ready`, and full setpoints on `sensor.rinnai_c33_last_packet`. Use `rinnai_c33_capture.refresh_snapshot` for a read-only refresh |
+| Custom element not found | Check resource URL, module type, and browser cache. Bump the `?v=` query parameter after upgrades |
+| Original Rinnai app shows offline | Local mode does not forward to Rinnai's cloud. Follow the rollback steps below to restore it |
 
-## 恢复原厂连接
+## Restore the original cloud connection
 
-1. 关闭 HA 周计划及相关自动化，保留实体面板可操作。
-2. **先删除所加的那一条 DNS/Hosts 记录**，恢复遥控器原先的 DNS 设置。再次运行上面的查询，确认不再返回 HA 地址。
-3. 让遥控器重新连接 Wi-Fi，确认原厂 App 能重新读到当前状态，再移除 HA 集成。YAML 用户还需撤下对应配置。最后移除自定义卡片、资源和组件目录，重启 HA。[完整回退说明](docs/configuration.md#回退与卸载)
+1. Disable the optional HA weekly plan and related automations, keeping physical panel access available.
+2. **Remove only the local DNS / Hosts record you added**, and restore the remote's original DNS settings. Re-run `nslookup` to confirm it no longer returns HA's IP.
+3. Reconnect the remote to Wi-Fi and verify the original app reads live status again. Only then remove the HA integration entry (and YAML config if used), custom cards, dashboard resource, and component folder, then restart HA. See [Full rollback & uninstall](docs/configuration.md#回退与卸载).
 
-## 来源与贡献
+## Credits & license
 
-本项目从 [948462448/rinnai-c33-ha](https://github.com/948462448/rinnai-c33-ha) 继续开发，重写了主要通信逻辑，增加了局域网独立运行、HA 界面配对和原厂预约编辑。保留[上游 MIT 许可](LICENSE.upstream)及[署名](NOTICE.md)。感谢 [qiaofei828 的 C33 接入记录](https://bbs.hassbian.com/thread-30119-1-1.html)。这是独立社区项目，未获林内官方背书。
+Development continued from [948462448/rinnai-c33-ha](https://github.com/948462448/rinnai-c33-ha), substantially reworking the communication layer and adding standalone LAN operation, UI pairing, and native schedule editing. Thanks to [qiaofei828's C33 integration write-up](https://bbs.hassbian.com/thread-30119-1-1.html). This is an independent community project with no affiliation with Rinnai or Home Assistant.
 
-[配置与迁移](docs/configuration.md) · [真机和模拟测试](docs/verification.md) · [贡献指南](CONTRIBUTING.md) · [隐私与问题反馈](SECURITY.md)
+**License scope (source-available):** Original contributions and modifications in this distribution are licensed under [MITNC-1.0 (MIT + NO CLAUDE)](LICENSE), which excludes Anthropic and the related parties defined in the license. Upstream portions remain under the [MIT license](LICENSE.upstream). See [NOTICE.md](NOTICE.md) for full boundaries.
+
+[Configuration & migration](docs/configuration.md) · [Verification](docs/verification.md) · [Contributing](CONTRIBUTING.md) · [Security & privacy](SECURITY.md)
