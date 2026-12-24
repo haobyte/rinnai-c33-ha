@@ -60,7 +60,7 @@ rinnai_c33_capture:
 lovelace:
   resource_mode: yaml
   resources:
-    - url: /rinnai-c33/native-schedule-card.js?v=0.7.0b5
+    - url: /rinnai-c33/native-schedule-card.js?v=0.7.0b6
       type: module
 ```
 
@@ -80,6 +80,10 @@ lovelace:
 
 **只读诊断**　`rinnai_c33_capture.get_reported_fields` 返回缓存，`rinnai_c33_capture.refresh_snapshot` 请求新报告，`rinnai_c33_capture.read_native_custom1` 读取预约。诊断属性 `lan_heartbeats` 最多记到 3，`lan_clock_sent` 表示已发送校时应答。自定义 1 的启用状态未知时，只适合查看时段。
 
+### 温度动作与自动化
+
+`rinnai_c33_capture.set_dhw_temperature`（生活热水）和 `rinnai_c33_capture.set_heating_temperature`（采暖）使用参数 `temperature`。两者都接受整度数值或十进制文本，如 `42`、`42.0`、`"42"` 和 `"42.0"`。不接受带单位的文本、布尔值、非有限数或非整数温度。超出生活热水 30–65℃ 或采暖 35–60℃ 的输入也会被拒绝。模板无需用 `int` 截去小数。
+
 ## 可选的 HA 周计划
 
 若只想编辑炉内「自定义 1」，**跳过本节**。以下步骤会增加自动化。启用前确认时区、计划和使用方式；HA 重启、重连或到达计划边界时都可能改变采暖开关。
@@ -96,7 +100,9 @@ lovelace:
 - 旧项目使用同一 HA 域名 `rinnai_c33_capture`。请先备份 HA、旧组件目录、相关 YAML 和资源设置，关闭可能写设备的自动化。不要同时运行两个同名集成或两个使用 6969 的监听程序。
 - 已通过 YAML 配对的用户请沿用已有设备 ID。改用本地模式时移除旧上游配置、指定固定的 `host` 和 `remote_host`，先设 `local_readonly`。旧的模板开关和温度控件不要与新实体同时加载。旧版配置项不会全部自动迁移。
 - 用新目录完整替换旧组件，不要把两个版本叠加。更新已注册的 JS 资源版本，检查配置并重启，核对实体和自动化引用后再决定是否恢复控制。不要直接编辑 `.storage`。
-- 界面配对的地址变更时，优先恢复原 DHCP 保留地址。如果必须换地址，关闭写入、备份并移除旧条目，再用新的 IP 配对并核对自动化引用。
+- 如果通过界面配对，从设备与服务页进入配置条目旁的「⋮ → 重新配置」，直接修改 HA 主机 IPv4、遥控器 IPv4 和 TCP 端口。换网段前建议先关闭周计划并切到只读。修改监听地址或端口时，集成会先尝试在本机绑定。地址无效或端口占用时保留旧设置。该检查无法验证远端设备是否可达。
+- 网络参数变更后，仍然只接受原来配对的那一台遥控器。若 HA 主机地址变动，请更新原有 DNS 记录。若遥控器地址变动，请更新路由器的静态租约和集成中的来源地址。端口应与遥控器设置相符。重新连接后核对设定值，再恢复所需的控制模式。更换遥控器本身时仍需重新配对。
+- YAML 导入的条目由配置文件管理。修改 `host`、`remote_host` 或 `port` 后检查配置并重启 HA。
 
 ## 回退与卸载
 

@@ -1,9 +1,12 @@
 """Bounded FA D4 stream framing, independent of TCP read boundaries."""
 
+import re
 from dataclasses import dataclass
 
 from .schedule import encode_hours
 
+DHW_MIN_C = 30
+DHW_MAX_C = 65
 HEATING_TEMPERATURE = 0x16
 HEATING_MIN_C = 35
 HEATING_MAX_C = 60
@@ -70,11 +73,25 @@ class Decoder:
         return result
 
 
+def whole_celsius(value: object) -> int:
+    """Convert integer-valued HA inputs without rounding fractional strings."""
+    if isinstance(value, int) and not isinstance(value, bool):
+        return int(value)
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    if isinstance(value, str):
+        # Converting a decimal string to float first can erase a small fraction.
+        text = value.strip()
+        if re.fullmatch(r"[+-]?[0-9]+(?:[.]0+)?", text):
+            return int(text.partition(".")[0])
+    raise ValueError("Temperature must be a whole number of degrees Celsius")
+
+
 def command_frame(field: int, value: int) -> bytes:
     if type(value) is not int:
         raise ValueError("integer command value required")
     if field == 0x14:
-        if not 30 <= value <= 65:
+        if not DHW_MIN_C <= value <= DHW_MAX_C:
             raise ValueError("DHW target must be between 30 and 65 C")
     elif field == HEATING_TEMPERATURE:
         if not HEATING_MIN_C <= value <= HEATING_MAX_C:

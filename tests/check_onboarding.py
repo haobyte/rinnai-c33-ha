@@ -126,12 +126,26 @@ def registry_ids(hass, entry_id):
     return {entity.entity_id: entity.id for entity in entities}
 
 
-async def reconfigure(hass, entry_id, enabled):
+async def edit_form(hass, entry_id):
     manager = hass.config_entries.flow
     form = await manager.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_RECONFIGURE, "entry_id": entry_id}
     )
     assert form["type"] == Flow.FORM and form["step_id"] == "reconfigure", form
+    schema = ConfigManagerFlowIndexView(manager)._prepare_result_json(form)["data_schema"]
+    current = hass.config_entries.async_get_entry(entry_id).data
+    assert {item["name"]: item["default"] for item in schema} == {
+        "host": current["host"],
+        "remote_host": current["remote_host"],
+        "port": current["port"],
+        "allow_control": current["mode"] == "local",
+    }
+    return form
+
+
+async def reconfigure(hass, entry_id, enabled):
+    manager = hass.config_entries.flow
+    form = await edit_form(hass, entry_id)
     if enabled:
         # A saved weekly plan could otherwise start controlling the boiler immediately.
         weekly = "input_boolean.rinnai_heating_schedule_enabled"
@@ -143,6 +157,65 @@ async def reconfigure(hass, entry_id, enabled):
     result = await manager.async_configure(form["flow_id"], {"allow_control": enabled})
     assert result["type"] == Flow.ABORT and result["reason"] == "reconfigure_successful", result
     await hass.async_block_till_done()
+
+
+async def change_network(hass, entry_id, ids, port):
+    """Validate edits before replacing the listener, keeping the same paired device."""
+    manager = hass.config_entries.flow
+    entry = hass.config_entries.async_get_entry(entry_id)
+    original = dict(entry.data)
+    relay = hass.data[DOMAIN]
+    form = await edit_form(hass, entry_id)
+    async with controller(port) as (reader, writer):
+        with socket.socket() as occupied:
+            occupied.bind((HOST, 0))
+            occupied.listen()
+            new_port = occupied.getsockname()[1]
+            for change, reason in [
+                ({"host": "0.0.0.0"}, "invalid_addresses"),
+                ({"remote_host": "bad ip"}, "invalid_addresses"),
+                ({"port": new_port}, "cannot_listen"),
+            ]:
+                outcome = await manager.async_configure(form["flow_id"], change)
+                assert outcome["type"] == Flow.FORM and outcome["errors"]["base"] == reason, outcome
+                assert entry.data == original and hass.data[DOMAIN] is relay
+        writer.write(frame(ID))
+        await writer.drain()
+        assert await asyncio.wait_for(reader.readexactly(11), 3) == HEARTBEAT_REPLY
+
+        result = await manager.async_configure(
+            form["flow_id"], {"port": new_port, "remote_host": "127.0.0.2"}
+        )
+        assert result["type"] == Flow.ABORT and result["reason"] == "reconfigure_successful", result
+        await hass.async_block_till_done()
+        assert await asyncio.wait_for(reader.read(1), 3) == b""
+    assert registry_ids(hass, entry_id) == ids
+    assert entry.unique_id == ID[3:].hex()
+    assert entry.data == {**original, "port": new_port, "remote_host": "127.0.0.2"}
+    assert hass.data[DOMAIN].allowed_peer == "127.0.0.2"
+    # The previous remote is refused on the new port.
+    reader, writer = await asyncio.open_connection(HOST, new_port)
+    try:
+        assert await asyncio.wait_for(reader.read(1), 3) == b""
+    finally:
+        writer.close()
+        await writer.wait_closed()
+
+    # Reproduce an obsolete HA address after a subnet migration. Only bind the
+    # actual loopback address, even on systems without an alternate loopback IP.
+    assert await hass.config_entries.async_unload(entry_id)
+    hass.config_entries.async_update_entry(entry, data={**entry.data, "host": "127.0.0.2"})
+    form = await edit_form(hass, entry_id)
+    result = await manager.async_configure(
+        form["flow_id"], {"host": f" {HOST} ", "remote_host": HOST}
+    )
+    assert result["type"] == Flow.ABORT and result["reason"] == "reconfigure_successful", result
+    await hass.async_block_till_done()
+    assert entry.data == {**original, "port": new_port}
+    assert registry_ids(hass, entry_id) == ids
+    assert hass.data[DOMAIN].host == HOST
+    assert not hass.data[DOMAIN].controls_ready
+    return new_port
 
 
 async def verify_mode(hass, port, entry_id, ids, enabled, *, toggle=True):
@@ -179,6 +252,24 @@ async def verify_mode(hass, port, entry_id, ids, enabled, *, toggle=True):
             assert await asyncio.wait_for(reader.read(1), 3) == b""
 
 
+async def verify_import_guard(hass, entry_id):
+    """A YAML import remains managed by YAML, even with the same remote ID."""
+    config = dict(hass.config_entries.async_get_entry(entry_id).data)
+    await hass.config_entries.async_remove(entry_id)
+    manager = hass.config_entries.flow
+    imported = await manager.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_IMPORT}, data=config
+    )
+    assert imported["type"] == Flow.CREATE_ENTRY, imported
+    await hass.async_block_till_done()
+    entry = imported["result"]
+    result = await manager.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_RECONFIGURE, "entry_id": entry.entry_id}
+    )
+    assert result["type"] == Flow.ABORT and result["reason"] == "yaml_managed", result
+    assert entry.data == config
+
+
 async def main():
     unexpected = isolate()
     bootstrap.DEFAULT_INTEGRATIONS = bootstrap.DEFAULT_INTEGRATIONS - {"marketplace"}
@@ -204,6 +295,8 @@ async def main():
             await verify_mode(hass, port, entry_id, ids, True)
             assert hass.data[DOMAIN].mode == "local_readonly"
             assert registry_ids(hass, entry_id) == ids
+            port = await change_network(hass, entry_id, ids, port)
+            await verify_mode(hass, port, entry_id, ids, False, toggle=False)
             # Test persistence with no YAML import path and the saved UI entry only.
             await hass.async_stop()
             hass = HomeAssistant(folder)
@@ -212,6 +305,7 @@ async def main():
             await hass.async_start()
             await hass.async_block_till_done()
             await verify_mode(hass, port, entry_id, ids, False, toggle=False)
+            await verify_import_guard(hass, entry_id)
         finally:
             await hass.async_stop()
     assert not unexpected, unexpected
@@ -222,7 +316,10 @@ async def main():
                 "ui_pairing": True,
                 "entities_preserved": len(ids),
                 "cancel_releases_port": True,
+                "reconfigure_network": True,
+                "failed_edits_keep_connection": True,
                 "weekly_interlock": True,
+                "yaml_reconfigure_blocked": True,
                 "cold_boot_read_only": True,
                 "modes": ["local_readonly", "local", "local_readonly"],
                 "unexpected_external_attempts": len(unexpected),

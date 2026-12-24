@@ -6,6 +6,7 @@ import sys
 import types
 import unittest
 from pathlib import Path
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from lan_peer import SYNTHETIC_FIELD_1C
 
@@ -59,6 +60,35 @@ class FramingTests(unittest.TestCase):
             with self.assertRaises(protocol.FrameError):
                 protocol.Decoder().feed(raw)
 
+    def test_whole_celsius_normalizes_template_inputs(self):
+        for value in (42, 42.0, "42", "42.0", "42.000", " 42 ", "+42.00"):
+            with self.subTest(value=value):
+                normalized = protocol.whole_celsius(value)
+                self.assertIs(type(normalized), int)
+                self.assertEqual(normalized, 42)
+
+    def test_whole_celsius_never_truncates_or_rounds(self):
+        for value in (
+            42.5,
+            "42.5",
+            "42." + "0" * 18 + "1",
+            True,
+            False,
+            None,
+            "",
+            "  ",
+            "NaN",
+            "inf",
+            float("nan"),
+            float("inf"),
+            float("-inf"),
+            "42°C",
+            [],
+            {},
+        ):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                protocol.whole_celsius(value)
+
     def test_commands_are_bounded(self):
         self.assertEqual(protocol.command_frame(0x14, 43).hex(), "fad49f37ffff0400140e012b")
         self.assertEqual(protocol.command_frame(0x16, 42).hex(), "fad49f37ffff0400160e012a")
@@ -74,6 +104,37 @@ class FramingTests(unittest.TestCase):
         ]:
             with self.assertRaises(ValueError):
                 protocol.command_frame(field, value)
+
+
+class PeerTests(unittest.IsolatedAsyncioTestCase):
+    async def test_missing_peer_is_rejected_before_handshake(self):
+        for mode in ("local_readonly", "local", "proxy"):
+            relay = transport.Relay(
+                host="127.0.0.1",
+                port=6969,
+                device_id="01020304",
+                mode=mode,
+                allowed_peer="127.0.0.1",
+                upstream_ip="127.0.0.2" if mode == "proxy" else None,
+            )
+            for peer in (None, (), ("127.0.0.2", 1000)):
+                writer = MagicMock()
+                writer.get_extra_info.return_value = peer
+                writer.wait_closed = AsyncMock()
+                with (
+                    self.subTest(mode=mode, peer=peer),
+                    patch.object(
+                        asyncio,
+                        "open_connection",
+                        side_effect=AssertionError("unexpected upstream"),
+                    ),
+                ):
+                    await relay.accept(None, writer)
+                    writer.close.assert_called()
+                    writer.wait_closed.assert_awaited_once()
+                    writer.write.assert_not_called()
+                    self.assertFalse(relay.available)
+                    self.assertFalse(relay.tasks)
 
 
 class RelayTests(unittest.IsolatedAsyncioTestCase):

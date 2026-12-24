@@ -5,7 +5,7 @@ from homeassistant.const import UnitOfTemperature
 from homeassistant.exceptions import HomeAssistantError
 
 from .entity import DOMAIN, RinnaiEntity
-from .protocol import HEATING_MAX_C, HEATING_MIN_C
+from .protocol import DHW_MAX_C, DHW_MIN_C, HEATING_MAX_C, HEATING_MIN_C, whole_celsius
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -29,20 +29,22 @@ class RinnaiTemperature(RinnaiEntity, NumberEntity):
         return self.reported(self.source_id)[0] if self.available else None
 
     async def async_set_native_value(self, value):
-        if not float(value).is_integer():
-            raise HomeAssistantError("温度须为整数")
+        try:
+            value = whole_celsius(value)
+        except ValueError as exc:
+            raise HomeAssistantError("温度须为整数") from exc
         await self.hass.services.async_call(
             DOMAIN,
             self.set_service,
-            {"temperature": int(value)},
+            {"temperature": value},
             blocking=True,
             context=self._context,
         )
 
 
 class RinnaiDhwTemperature(RinnaiTemperature):
-    _attr_native_min_value = 30
-    _attr_native_max_value = 65
+    _attr_native_min_value = DHW_MIN_C
+    _attr_native_max_value = DHW_MAX_C
     _attr_icon = "mdi:water-thermometer"
     source_id = "sensor.rinnai_c33_dhw_target_temperature"
     set_service = "set_dhw_temperature"

@@ -36,11 +36,12 @@ python3 -B -m unittest discover -s tests -p 'test_*.py'
 ```sh
 python -B tests/check_examples.py
 python -B tests/check_onboarding.py
+python -B tests/check_service_translations.py
 python -B tests/check_homeassistant.py --local
 python -B tests/check_homeassistant.py
 ```
 
-第一项加载实际示例，第二项从空白 UI 配置开始，后两项检查局域网控制及旧代理迁移。测试不需要家庭账号、局域网地址、真实设备或云端连接。
+第一项加载实际示例，第二项从空白 UI 配置开始并测试更换网络参数，第三项核对中英文动作及字段，后两项检查局域网控制及旧代理迁移。测试不需要家庭账号、局域网地址、真实设备或云端连接。
 
 ### 卡片与代码风格
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
@@ -94,22 +96,49 @@ class RinnaiConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if entry.source != config_entries.SOURCE_USER:
             return self.async_abort(reason="yaml_managed")
         errors = {}
+        current = entry.data
         if user_input is not None:
+            host = user_input["host"].strip()
+            peer = user_input["remote_host"].strip()
+            port = user_input["port"]
             enable = user_input["allow_control"]
-            weekly = self.hass.states.get("input_boolean.rinnai_heating_schedule_enabled")
-            if enable and weekly is not None and weekly.state != "off":
-                errors["base"] = "disable_weekly"
+            try:
+                validate_addresses(host, peer)
+                if (host, port) != (current["host"], current["port"]):
+                    # Probe the local bind without accepting clients or interrupting
+                    # the existing listener. The remote initiates its connection.
+                    probe = await asyncio.get_running_loop().create_server(
+                        asyncio.Protocol, host, port, start_serving=False
+                    )
+                    probe.close()
+                    await probe.wait_closed()
+            except ValueError:
+                errors["base"] = "invalid_addresses"
+            except OSError:
+                errors["base"] = "cannot_listen"
             else:
-                return self.async_update_reload_and_abort(
-                    entry,
-                    data_updates={"mode": "local" if enable else "local_readonly"},
-                    reload_even_if_entry_is_unchanged=False,
-                )
+                weekly = self.hass.states.get("input_boolean.rinnai_heating_schedule_enabled")
+                if enable and weekly is not None and weekly.state != "off":
+                    errors["base"] = "disable_weekly"
+                else:
+                    return self.async_update_reload_and_abort(
+                        entry,
+                        data_updates={
+                            "host": host,
+                            "remote_host": peer,
+                            "port": port,
+                            "mode": "local" if enable else "local_readonly",
+                        },
+                        reload_even_if_entry_is_unchanged=False,
+                    )
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=vol.Schema(
                 {
-                    vol.Required("allow_control", default=entry.data["mode"] == "local"): bool,
+                    vol.Required("host", default=current["host"]): str,
+                    vol.Required("remote_host", default=current["remote_host"]): str,
+                    vol.Required("port", default=current["port"]): cv.port,
+                    vol.Required("allow_control", default=current["mode"] == "local"): bool,
                 }
             ),
             errors=errors,

@@ -30,6 +30,57 @@ async def wait_for(predicate, description):
     raise AssertionError("timed out: " + description)
 
 
+async def check_temperature_inputs(hass, commands):
+    """Exercise both registered service schemas with the loopback device."""
+    # HA initializes its validation compatibility layer before integrations load.
+    import voluptuous as vol
+
+    for service, field, minimum, maximum in (
+        ("set_dhw_temperature", 0x14, 30, 65),
+        ("set_heating_temperature", 0x16, 35, 60),
+    ):
+
+        async def call(value):
+            await hass.services.async_call(
+                "rinnai_c33_capture", service, {"temperature": value}, blocking=True
+            )
+
+        count = len(commands)
+        for value in (
+            True,
+            False,
+            None,
+            42.5,
+            "42.5",
+            "42." + "0" * 15 + "1",
+            float("nan"),
+            float("inf"),
+            "NaN",
+            "inf",
+            "unknown",
+            "",
+            minimum - 1,
+            str(maximum + 1),
+        ):
+            try:
+                await call(value)
+            except vol.Invalid:
+                continue
+            raise AssertionError(f"accepted invalid temperature for {service}: {value!r}")
+        assert len(commands) == count, "invalid service data sent a setting"
+        for value, expected in (
+            (str(minimum), minimum),
+            (float(maximum), maximum),
+            (42, 42),
+            (42.0, 42),
+            ("42", 42),
+            ("42.0", 42),
+        ):
+            before = len(commands)
+            await call(value)
+            assert commands[before:] == [(field, expected)]
+
+
 async def main():
     # Keep the integration test independent of the marketplace's network startup.
     bootstrap.DEFAULT_INTEGRATIONS = bootstrap.DEFAULT_INTEGRATIONS - {"marketplace"}
@@ -323,6 +374,7 @@ async def main():
             )
             assert disabled["enabled"] is False and disabled["hours"] == [4, 6, 7]
             assert commands[-1] == (0x19, "00") and hass.states.is_state(native_switch, "off")
+            await check_temperature_inputs(hass, commands)
             await hass.services.async_call(
                 "number",
                 "set_value",
@@ -481,6 +533,7 @@ async def main():
                             "heating number write with separate readback",
                             "weekly interlock with native schedule",
                             "default schedule disabled",
+                            "whole integer, float and decimal text inputs; invalid values send nothing",
                             "acknowledged number action",
                             "schedule on/off actions",
                             "manual control pauses schedule",

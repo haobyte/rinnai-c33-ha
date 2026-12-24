@@ -19,7 +19,14 @@ from homeassistant.helpers import entity_registry as er
 
 from .entity import LEGACY_CONTROLS, Runtime, unique_id
 from .pairing import validate_addresses
-from .protocol import HEATING_MAX_C, HEATING_MIN_C, HEATING_TEMPERATURE
+from .protocol import (
+    DHW_MAX_C,
+    DHW_MIN_C,
+    HEATING_MAX_C,
+    HEATING_MIN_C,
+    HEATING_TEMPERATURE,
+    whole_celsius,
+)
 from .schedule import custom1_enabled, decode_hours, encode_hours, format_intervals
 from .transport import CommandError, Relay
 
@@ -46,6 +53,18 @@ FIELDS = {
     0x43: ("sensor.rinnai_c33_field_43", "原始字段 43", "raw"),
     0x47: ("sensor.rinnai_c33_field_47", "原始字段 47", "raw"),
 }
+
+
+def _temperature_schema(minimum: int, maximum: int) -> vol.Schema:
+    def validate(value):
+        try:
+            return whole_celsius(value)
+        except ValueError as exc:
+            raise vol.Invalid("Expected an integer Celsius temperature") from exc
+
+    return vol.Schema(
+        {vol.Required("temperature"): vol.All(validate, vol.Range(min=minimum, max=maximum))}
+    )
 
 
 def _mode_config(conf):
@@ -350,19 +369,13 @@ async def async_setup_entry(hass, entry):
         DOMAIN,
         "set_dhw_temperature",
         temperature,
-        schema=vol.Schema({vol.Required("temperature"): vol.All(int, vol.Range(min=30, max=65))}),
+        schema=_temperature_schema(DHW_MIN_C, DHW_MAX_C),
     )
     hass.services.async_register(
         DOMAIN,
         "set_heating_temperature",
         heating_temperature,
-        schema=vol.Schema(
-            {
-                vol.Required("temperature"): vol.All(
-                    int, vol.Range(min=HEATING_MIN_C, max=HEATING_MAX_C)
-                )
-            }
-        ),
+        schema=_temperature_schema(HEATING_MIN_C, HEATING_MAX_C),
     )
     for name, handler in [("set_heating", heating), ("set_fast_hot_water", fast_water)]:
         hass.services.async_register(

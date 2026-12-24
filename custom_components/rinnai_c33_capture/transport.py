@@ -536,7 +536,7 @@ class Relay:
         self.sequence += 1
         session = {"writer": writer, "verified": False, "sequence": self.sequence}
         try:
-            if self.allowed_peer and peer[0] != self.allowed_peer:
+            if self.allowed_peer and (not peer or peer[0] != self.allowed_peer):
                 return
             if self.mode != "proxy":
                 await self.serve_local(reader, writer, session)

@@ -16,9 +16,12 @@
         "description": "A controller reported from {remote}. Confirm the IP belongs to your C33. Continue to pair in read-only mode. If this is the wrong device, cancel and remove the DNS override."
       },
       "reconfigure": {
-        "title": "LAN controls",
-        "description": "Only enable after checking both target temperatures against the appliance. Turn off the HA weekly helper first. Reconfiguring reconnects the remote.",
+        "title": "Network and controls",
+        "description": "Use these addresses for the same paired remote. If the HA address changes, update your local DNS record and reconnect the remote. Turn off the HA weekly plan and verify both targets before allowing writes.",
         "data": {
+          "host": "Home Assistant LAN IPv4",
+          "remote_host": "Wi-Fi remote LAN IPv4",
+          "port": "Controller TCP port",
           "allow_control": "Allow changes to temperatures, switches and schedules"
         }
       }
@@ -28,15 +31,94 @@
     },
     "error": {
       "invalid_addresses": "Use two different private IPv4 addresses. Do not enter URLs or ports here.",
-      "disable_weekly": "Turn off the HA weekly schedule before enabling writes."
+      "disable_weekly": "Turn off the HA weekly schedule before enabling writes.",
+      "cannot_listen": "Cannot bind to this HA address and port. Check the local IP and port availability. Your existing settings were retained."
     },
     "abort": {
       "already_configured": "Already configured.",
       "single_instance_allowed": "Only one controller is supported.",
-      "yaml_managed": "Edit the mode in configuration.yaml and restart Home Assistant.",
+      "yaml_managed": "Edit the network settings or mode in configuration.yaml, then restart Home Assistant.",
       "timeout": "No valid report in 3 minutes. Check the remote IP, DNS and LAN access, then retry or undo the DNS change.",
       "cannot_listen": "Check the HA LAN address and TCP port. Make sure no other service uses that port.",
-      "reconfigure_successful": "Mode updated. Wait for a new report."
+      "reconfigure_successful": "Settings updated. Wait for the remote to report again."
+    }
+  },
+  "services": {
+    "read_native_custom1": {
+      "name": "Read the Custom 1 schedule",
+      "description": "Read the saved hours, activation state and editing availability from the boiler without changing the schedule."
+    },
+    "set_native_custom1_enabled": {
+      "name": "Enable or disable the Custom 1 schedule",
+      "description": "Change the activation state and check that the boiler kept the saved hours.",
+      "fields": {
+        "enabled": {
+          "name": "Enable schedule",
+          "description": "Turn on to use the saved hours or turn off to pause the schedule."
+        }
+      }
+    },
+    "set_native_custom1": {
+      "name": "Save the Custom 1 schedule",
+      "description": "Check the previous hours, save the new hours and read them back from the boiler. The activation state stays the same.",
+      "fields": {
+        "hours": {
+          "name": "New hours",
+          "description": "A nonempty list of distinct integers from 0 to 23. Each number marks the start of a one-hour slot."
+        },
+        "expected_hours": {
+          "name": "Previous hours",
+          "description": "Use the hours returned by the last schedule read. Saving stops if the boiler's schedule has since changed."
+        }
+      }
+    },
+    "refresh_snapshot": {
+      "name": "Refresh boiler settings",
+      "description": "Request a fresh report from the remote without changing any settings."
+    },
+    "get_reported_fields": {
+      "name": "Read cached boiler settings",
+      "description": "Return the latest cached report without device identifiers. This does not contact the remote."
+    },
+    "set_dhw_temperature": {
+      "name": "Set domestic hot water temperature",
+      "description": "Set the target temperature for domestic hot water.",
+      "fields": {
+        "temperature": {
+          "name": "Target temperature",
+          "description": "A whole number from 30 to 65 °C."
+        }
+      }
+    },
+    "set_heating_temperature": {
+      "name": "Set heating temperature",
+      "description": "Set the heating target and read the value back from the boiler.",
+      "fields": {
+        "temperature": {
+          "name": "Target temperature",
+          "description": "A whole number from 35 to 60 °C."
+        }
+      }
+    },
+    "set_heating": {
+      "name": "Turn heating on or off",
+      "description": "Change the boiler's heating switch.",
+      "fields": {
+        "enabled": {
+          "name": "Heating",
+          "description": "Turn on to enable heating or turn off to disable it."
+        }
+      }
+    },
+    "set_fast_hot_water": {
+      "name": "Turn fast hot water on or off",
+      "description": "Change the boiler's fast hot water mode.",
+      "fields": {
+        "enabled": {
+          "name": "Fast hot water",
+          "description": "Turn on to enable fast hot water or turn off to disable it."
+        }
+      }
     }
   }
 }

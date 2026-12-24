@@ -11,6 +11,30 @@ from playwright.async_api import async_playwright
 ROOT = Path(__file__).resolve().parents[1]
 
 
+async def check_picker(page):
+    """Load the module twice under distinct URLs, as after a resource version change."""
+    module = ROOT / "custom_components/rinnai_c33_capture/frontend/native-schedule-card.js"
+    expected = {
+        "rinnai-overview-card": "林内壁挂炉概览",
+        "rinnai-native-schedule-card": "林内原厂自定义1",
+        "rinnai-local-plan-card": "林内 HA 本地周计划",
+    }
+    load = """async (source) => {
+        const url = URL.createObjectURL(new Blob([source], {type:"text/javascript"}));
+        try { await import(url); } finally { URL.revokeObjectURL(url); }
+        return window.customCards;
+    }"""
+    source = module.read_text(encoding="utf-8")
+    cards = await page.evaluate(load, source)
+    assert len(cards) == len(expected)
+    assert {card["type"]: card["name"] for card in cards} == expected
+    assert all(card["description"].strip() for card in cards)
+    assert await page.evaluate("cards => cards.every(card => customElements.get(card.type))", cards)
+    other = {"type": "another-card", "name": "Other"}
+    await page.evaluate("card => window.customCards.push(card)", other)
+    assert await page.evaluate(load, source) == [*cards, other]
+
+
 async def check_access(page, screenshots):
     """Simulate first boot, partial status, a missing helper and read-only mode."""
     overview = page.locator("rinnai-overview-card")
@@ -89,9 +113,7 @@ async def main(screenshots):
         await page.set_content(
             '<html lang="zh"><meta charset="UTF-8"><style>body{margin:0;padding:6px 0 18px;background:#f3f4ef;font-family:Arial,sans-serif}</style><body></body></html>'
         )
-        await page.add_script_tag(
-            path=str(ROOT / "custom_components/rinnai_c33_capture/frontend/native-schedule-card.js")
-        )
+        await check_picker(page)
         await page.evaluate("""() => {
    window.calls=[];window.mode='ok';window.nativeHours=[6,7,18,19];
    window.confirm=()=>{throw new Error('Unexpected confirmation dialog');};
@@ -302,6 +324,7 @@ async def main(screenshots):
                 {
                     "result": "PASS",
                     "checks": [
+                        "three picker entries and idempotent module reload",
                         "readonly, unready and missing diagnostics block writes but retain reads",
                         "missing weekly plan helpers and native schedule conflict",
                         "320/390/900px no overflow",

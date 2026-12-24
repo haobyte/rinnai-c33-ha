@@ -357,11 +357,6 @@ class RinnaiLocalPlanCard extends HTMLElement {
     else edit.setAttribute("href", "/config/helpers");
   }
 }
-for (const [name, cls] of [
-  ["rinnai-overview-card", RinnaiOverviewCard],
-  ["rinnai-local-plan-card", RinnaiLocalPlanCard],
-])
-  if (!customElements.get(name)) customElements.define(name, cls);
 
 /* Native Custom 1 editor. Drafts stay in this card until an explicit save. */
 function sameScheduleHours(a, b) {
@@ -705,11 +700,32 @@ class RinnaiNativeScheduleCard extends HTMLElement {
     }
   }
 }
-if (!customElements.get("rinnai-native-schedule-card"))
-  customElements.define("rinnai-native-schedule-card", RinnaiNativeScheduleCard);
+
+// HA uses customElements to render cards and customCards to populate the picker.
+// Keep existing entries when HA loads this module again under a new resource URL.
 window.customCards = window.customCards || [];
-window.customCards.push({
-  type: "rinnai-native-schedule-card",
-  name: "林内原厂自定义1",
-  description: "读取、编辑并确认壁挂炉原厂预约时段",
-});
+for (const { element, ...card } of [
+  {
+    element: RinnaiOverviewCard,
+    type: "rinnai-overview-card",
+    name: "林内壁挂炉概览",
+    description: "查看和调节生活热水、采暖设定，管理采暖和快速热水开关",
+  },
+  {
+    element: RinnaiNativeScheduleCard,
+    type: "rinnai-native-schedule-card",
+    name: "林内原厂自定义1",
+    description: "读取、编辑并确认壁挂炉原厂预约时段",
+  },
+  {
+    element: RinnaiLocalPlanCard,
+    type: "rinnai-local-plan-card",
+    name: "林内 HA 本地周计划",
+    description: "管理由 Home Assistant 执行的每周采暖时段，需先配置周计划辅助元素",
+  },
+]) {
+  if (!customElements.get(card.type)) customElements.define(card.type, element);
+  if (!window.customCards.some((entry) => entry?.type === card.type)) {
+    window.customCards.push(card);
+  }
+}

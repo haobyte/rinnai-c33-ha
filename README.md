@@ -2,7 +2,7 @@
 
 Connect a Rinnai C33 boiler to Home Assistant (HA) over your home LAN to view domestic hot water and heating targets, toggle heating, and edit schedules. **Keep the original Wi-Fi remote — no teardown, no firmware flashing, and no Rinnai cloud account required.** First pairing starts in read-only mode.
 
-`v0.7.0b5` · `Rinnai C33 (HF-LPB100)` · `Local LAN / No Cloud` · `Read-only by default`
+`v0.7.0b6` · `Rinnai C33 (HF-LPB100)` · `Local LAN / No Cloud` · `Read-only by default`
 
 [简体中文](README.zh-CN.md) · [Before you start](#before-you-start) · [Installation](#installation) · [Router DNS](#3-add-a-single-domain-local-dns-record) · [Mobile cards](#mobile-dashboard-cards) · [Restore original app](#restore-the-original-cloud-connection) · [Verification](docs/verification.md)
 
@@ -33,7 +33,7 @@ Connect a Rinnai C33 boiler to Home Assistant (HA) over your home LAN to view do
   </tr>
 </table>
 
-Temperature limits are enforced in software; actual usable ranges depend on your appliance and installation. Unconfirmed temperature fields are never labeled as room, inlet, or outlet temperature. Pairing UI is localized in English and Simplified Chinese; the dashboard cards and some entity labels are in Chinese.
+Temperature limits are enforced in software; actual usable ranges depend on your appliance and installation. Unconfirmed temperature fields are never labeled as room, inlet, or outlet temperature. The setup wizard and all nine integration actions have English and Simplified Chinese translations. Dashboard cards and some entity labels are in Chinese.
 
 ### Verification status
 
@@ -147,12 +147,17 @@ After verifying all readouts, turn off any optional HA weekly plan first. Go to 
 
 Wait until `sensor.rinnai_c33_last_packet` shows `mode: local` and `controls_ready: true`. Uncheck the box anytime to return to read-only. Heartbeats alone will not unlock writes. On timeout or uncertain results, read back device state before retrying.
 
+### 6. Update the network settings
+
+For a remote paired through the UI, use **Reconfigure** to change the HA address, the remote's address or the TCP port. The device ID and existing entity registrations are preserved. If HA moves, update the local DNS entry too. The port must match the remote's configured destination. Reconnect the same remote and verify the targets again. YAML users should edit their configuration and restart HA.
+
 ## Mobile dashboard cards
 
 Native entities can be added to any dashboard directly. To use the bundled mobile cards, register the frontend module once:
 
-1. Enable **Advanced Mode** in your HA user profile, then go to **Settings → Dashboards → ⋮ → Resources**. Add `/rinnai-c33/native-schedule-card.js?v=0.7.0b5` as a **JavaScript Module**. For YAML-managed resources, see [Dashboard & resources](docs/configuration.md#手机面板与资源).
-2. Refresh the browser. Add a **Manual** card to an editable dashboard and paste:
+1. Enable **Advanced Mode** in your HA user profile, then go to **Settings → Dashboards → ⋮ → Resources**. Add `/rinnai-c33/native-schedule-card.js?v=0.7.0b6` as a **JavaScript Module**. For YAML-managed resources, see [Dashboard & resources](docs/configuration.md#手机面板与资源).
+2. On upgrade, edit the existing resource URL instead of registering a second copy. Refresh the browser, open **Add card** on an editable dashboard and search for `林内`. The picker lists the overview, native schedule and optional HA weekly plan cards.
+3. To put the first two together, add a **Manual** card and paste the following YAML.
 
 ```yaml
 type: vertical-stack

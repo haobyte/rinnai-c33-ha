@@ -16,9 +16,12 @@
         "description": "已收到来自 {remote} 的设备上报。请核对这是你的 C33 遥控器，再提交完成只读配对。如果设备不符，请取消并撤销 DNS 记录。"
       },
       "reconfigure": {
-        "title": "局域网控制",
-        "description": "请先将两个设定温度与实机面板核对，再开启控制。如已配置 HA 周计划，请先关闭。提交后集成会重新连接遥控器。",
+        "title": "网络与控制权限",
+        "description": "仅修改同一台遥控器的网络设置。若 HA 地址变化，请同步更新本地 DNS 记录，并让遥控器重连。开启写控制前请关闭 HA 周计划并核对面板读数。",
         "data": {
+          "host": "Home Assistant 主机的局域网 IP",
+          "remote_host": "Wi-Fi 遥控器的局域网 IP",
+          "port": "遥控器 TCP 端口",
           "allow_control": "允许修改温度、开关和预约"
         }
       }
@@ -28,15 +31,94 @@
     },
     "error": {
       "invalid_addresses": "请填两个不同的内网 IPv4 地址，不要带协议、路径或端口。",
-      "disable_weekly": "开启写控制前，请先确认 HA 周计划开关已关闭。"
+      "disable_weekly": "开启写控制前，请先确认 HA 周计划开关已关闭。",
+      "cannot_listen": "无法监听指定的 HA 地址和端口，请确认本机 IP 和端口占用。原设置已保留。"
     },
     "abort": {
       "already_configured": "此设备已配置。",
       "single_instance_allowed": "目前仅支持一台 C33 遥控器。",
-      "yaml_managed": "此设备由 YAML 管理。请在 configuration.yaml 修改 mode 并重启 HA。",
+      "yaml_managed": "请在 configuration.yaml 中修改此条目的网络设置或模式，然后重启 Home Assistant。",
       "timeout": "3 分钟内未收到有效上报。请检查遥控器 IP、DNS、局域网连通性，再重试或撤销 DNS 记录。",
       "cannot_listen": "无法监听。请检查 HA 的局域网 IP 和端口占用，关闭冲突的旧集成或转发器。",
-      "reconfigure_successful": "模式已更新，请等待遥控器重新上报。"
+      "reconfigure_successful": "设置已更新，请等待遥控器重新上报。"
+    }
+  },
+  "services": {
+    "read_native_custom1": {
+      "name": "读取原厂自定义 1 预约",
+      "description": "读取壁挂炉保存的时段、预约开关状态及当前是否允许编辑，不修改预约。"
+    },
+    "set_native_custom1_enabled": {
+      "name": "启停原厂自定义 1 预约",
+      "description": "切换预约开关，并重新读取设备，确认已保存的时段保持不变。",
+      "fields": {
+        "enabled": {
+          "name": "启用预约",
+          "description": "开启后按已保存的时段执行，关闭后暂停预约并保留时段。"
+        }
+      }
+    },
+    "set_native_custom1": {
+      "name": "保存原厂自定义 1 预约",
+      "description": "核对原有时段，保存新时段后再从壁挂炉读取确认。预约开关状态保持不变。",
+      "fields": {
+        "hours": {
+          "name": "新时段",
+          "description": "填写 0 至 23 之间不重复的整数列表，每个数字代表从该整点开始的一小时，至少选择一项。"
+        },
+        "expected_hours": {
+          "name": "原有时段",
+          "description": "填写上次读取预约时返回的 hours 列表。若设备时段已经变化，本次保存将中止。"
+        }
+      }
+    },
+    "refresh_snapshot": {
+      "name": "刷新壁挂炉设置",
+      "description": "向遥控器请求最新状态，不修改设备设置。"
+    },
+    "get_reported_fields": {
+      "name": "读取壁挂炉设置缓存",
+      "description": "读取最近一次上报的缓存，不包含设备标识，也不会向遥控器发起查询。"
+    },
+    "set_dhw_temperature": {
+      "name": "设置生活热水温度",
+      "description": "设置生活热水的目标温度。",
+      "fields": {
+        "temperature": {
+          "name": "目标温度",
+          "description": "填写 30 至 65 之间的整数，单位为 ℃。"
+        }
+      }
+    },
+    "set_heating_temperature": {
+      "name": "设置采暖温度",
+      "description": "设置采暖目标温度，再从壁挂炉读取设定值进行核对。",
+      "fields": {
+        "temperature": {
+          "name": "目标温度",
+          "description": "填写 35 至 60 之间的整数，单位为 ℃。"
+        }
+      }
+    },
+    "set_heating": {
+      "name": "开关采暖",
+      "description": "控制壁挂炉的采暖开关。",
+      "fields": {
+        "enabled": {
+          "name": "启用采暖",
+          "description": "开启或关闭采暖。"
+        }
+      }
+    },
+    "set_fast_hot_water": {
+      "name": "开关快速热水",
+      "description": "控制壁挂炉的快速热水模式。",
+      "fields": {
+        "enabled": {
+          "name": "启用快速热水",
+          "description": "开启或关闭快速热水模式。"
+        }
+      }
     }
   }
 }
